@@ -183,3 +183,7 @@ install(
 	DIRECTORY ${PROJECT_SOURCE_DIR}/include/
 	DESTINATION include
 )
+
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME AND BUILD_TESTING)
+	add_subdirectory(tests)
+endif()

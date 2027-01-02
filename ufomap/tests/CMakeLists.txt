@@ -1,0 +1,3 @@
+add_executable(test_code_map_morton test_code_map_morton.cpp)
+target_link_libraries(test_code_map_morton PRIVATE UFO::Map)
+add_test(NAME test_code_map_morton COMMAND test_code_map_morton)

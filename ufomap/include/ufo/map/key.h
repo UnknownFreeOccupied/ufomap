@@ -56,6 +56,28 @@
 
 namespace ufo::map
 {
+#if !defined(__BMI2__)
+namespace detail
+{
+// 256-entry lookup table spreading 8 bits to positions 0, 3, ..., 21.
+// Entry i equals sum_{b=0}^{7} (((i >> b) & 1) << (3 * b)), max value 0x249249.
+constexpr std::array<uint32_t, 256> makeSplitBy3Table()
+{
+	std::array<uint32_t, 256> table{};
+	for (uint32_t i = 0; i < 256; ++i) {
+		uint32_t v = i;
+		v = (v | (v << 8)) & 0x00F00Fu;
+		v = (v | (v << 4)) & 0x0C30C3u;
+		v = (v | (v << 2)) & 0x249249u;
+		table[i] = v;
+	}
+	return table;
+}
+
+inline constexpr std::array<uint32_t, 256> SPLIT_BY_3_LUT = makeSplitBy3Table();
+}  // namespace detail
+#endif
+
 /**
  * @brief A key represent an octree index at a specified depth
  *
@@ -177,13 +199,10 @@ class Key
 #if defined(__BMI2__)  // TODO: Is correct?
 		return _pdep_u64(static_cast<uint64_t>(a), 0x9249249249249249);
 #else
-		uint64_t code = static_cast<uint64_t>(a) & 0x1fffff;
-		code = (code | code << 32) & 0x1f00000000ffff;
-		code = (code | code << 16) & 0x1f0000ff0000ff;
-		code = (code | code << 8) & 0x100f00f00f00f00f;
-		code = (code | code << 4) & 0x10c30c30c30c30c3;
-		code = (code | code << 2) & 0x1249249249249249;
-		return code;
+		// 21-bit coordinate splits into 8 + 8 + 5 bits; top 5 bits land at 48..60.
+		return static_cast<uint64_t>(detail::SPLIT_BY_3_LUT[a & 0xFFu]) |
+		       (static_cast<uint64_t>(detail::SPLIT_BY_3_LUT[(a >> 8) & 0xFFu]) << 24) |
+		       (static_cast<uint64_t>(detail::SPLIT_BY_3_LUT[(a >> 16) & 0x1Fu]) << 48);
 #endif
 	}
 
